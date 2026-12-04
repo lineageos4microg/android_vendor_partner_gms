@@ -40,7 +40,14 @@ verify_apk_signer() {
         return 1
     fi
 
-    digest=$("$APKSIGNER_JAVA" -jar "$APKSIGNER_JAR" verify --print-certs "$apk" 2>/dev/null \
+    # Ignore apksigner's exit status: Android 11's apksigner prints the
+    # certificates and then exits 1 even when verification succeeds, and
+    # new_build.sh runs with pipefail, so that status would end the script.
+    # apksigner prints no digest for an APK that fails verification, so the
+    # digest comparison below is the check. Keep comparing the whole sed
+    # output, not just the first match: a certificate DN can contain a
+    # newline and print a fake digest line ahead of the real one.
+    digest=$({ "$APKSIGNER_JAVA" -jar "$APKSIGNER_JAR" verify --print-certs "$apk" 2>/dev/null || true; } \
              | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
 
     if [ "$digest" != "$expected" ]; then
